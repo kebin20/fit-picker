@@ -2,7 +2,7 @@ import { chromium, expect, webkit } from '@playwright/test'
 import { wardrobeData } from './lib/wardrobe-data.mjs'
 
 const url = process.env.FIT_PICKER_URL || 'http://127.0.0.1:5175/'
-const { garments, outfits, curatedOutfitIds } = await wardrobeData()
+const { garments, outfits, curatedOutfitIds, seasonalOutfits } = await wardrobeData()
 const wardrobe = new Map(garments.map(piece => [piece.id, piece]))
 const seasons = ['Autumn', 'Winter', 'Spring', 'Summer']
 
@@ -42,11 +42,40 @@ for (const { engine, width, height, navigation } of layouts) {
     const seasonFilter = page.getByRole('combobox', { name: 'Season', exact: true })
     const guideOccasion = page.getByRole('combobox', { name: 'Guide occasion', exact: true })
     const firstPiece = page.getByRole('combobox', { name: 'First piece', exact: true })
-    const guidesTab = page.getByRole('button', { name: 'From your guides', exact: true })
+    const guidesTab = page.getByRole('button', { name: /^From your guides\b/ })
     const curatedTab = page.getByRole('button', { name: /^Curated picks\b/ })
     const guideHeading = page.getByRole('heading', { name: 'Outfits from your guides', exact: true })
 
     await page.goto(url)
+    const editsTab = page.getByRole('button', { name: /^Seasonal edits\b/ })
+    const temperature = page.getByRole('spinbutton', { name: 'Temperature °C' })
+    await temperature.fill('0')
+    await expect(cards).toHaveCount(2)
+    await page.reload()
+    await expect(temperature).toHaveValue('0')
+    await expect(curatedTab.locator('.collection-count')).toHaveText('2')
+    await expect(editsTab.locator('.collection-count')).toHaveText('5')
+    await editsTab.click()
+    await expect(cards).toHaveCount(5)
+    await page.getByRole('button', { name: 'Show all temperatures', exact: true }).click()
+    await expect(temperature).toHaveValue('')
+    await expect(curatedTab.locator('.collection-count')).toHaveText('9')
+    await expect(guidesTab.locator('.collection-count')).toHaveText('19')
+    for (const season of seasons) {
+      await seasonFilter.selectOption(season)
+      const ids = seasonalOutfits.filter(look => ownedInSeason(look, season) && look.occasions.includes('Everyday')).map(look => look.id)
+      await expect(editsTab.locator('.collection-count')).toHaveText(String(ids.length))
+      expect((await revealAll(page)).sort(), season).toEqual(ids.sort())
+    }
+    await seasonFilter.selectOption('Autumn')
+    await firstPiece.selectOption('beige-coat')
+    await expect(editsTab).toHaveAttribute('aria-pressed', 'true')
+    await expect(cards.first()).toBeVisible()
+    for (const id of await revealAll(page)) {
+      expect(seasonalOutfits.find(look => look.id === id)?.items.layers).toBe('beige-coat')
+    }
+    await page.getByRole('button', { name: 'Clear pieces', exact: true }).click()
+    await curatedTab.click()
     await seasonFilter.selectOption('Winter')
     await page.getByRole('group', { name: 'Outfit recommendation filters' }).getByRole('button', { name: 'Outdoors', exact: true }).click()
     const curatedIds = await revealAll(page)
@@ -123,7 +152,7 @@ for (const { engine, width, height, navigation } of layouts) {
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect(errors).toEqual([])
-    console.log(`PASS ${engine.name()}/${width}px: full guide library across four seasons, pagination, modal focus, applying a guide outfit, and occasion, piece and laundry filters`)
+    console.log(`PASS ${engine.name()}/${width}px: seasonal and guide collections across four seasons, 0 °C, clearing weather, pagination, modal focus, applying a guide outfit, and occasion, piece and laundry filters`)
   } finally {
     await browser.close()
   }

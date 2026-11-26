@@ -15,7 +15,7 @@ try {
   await page.getByRole('combobox', { name: 'Selected outerwear', exact: true }).selectOption('black-puffer')
   await expect(page.locator('canvas')).toHaveAttribute('aria-label', /Black GU puffer/, { timeout: 30000 })
   await page.getByRole('button', { name: '2D outfit', exact: true }).click()
-  await page.getByRole('button', { name: 'From your guides', exact: true }).click()
+  await page.getByRole('button', { name: /^From your guides\b/ }).click()
   const photo = page.locator('.outfit-photograph').first()
   await photo.scrollIntoViewIfNeeded()
   await expect(photo).toHaveAttribute('src', /outfits/)

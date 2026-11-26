@@ -138,7 +138,7 @@ try {
     if (decoded.some(image => image.width < 300 || image.height < 450)) throw new Error(`Small or broken styling image in ${season}`)
     console.log(`${season}: curated occasion coverage and available styling images verified`)
   }
-  await page.getByRole('button', { name: 'From your guides', exact: true }).click()
+  await page.getByRole('button', { name: /^From your guides\b/ }).click()
   await expect(page.locator('.outfit-photograph').first()).toBeVisible()
   await expect(page.locator('.outfit-photograph')).toHaveCount(Math.min(await resultCount(), 6))
   await page.getByRole('button', { name: 'Try this look', exact: true }).first().click()

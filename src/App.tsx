@@ -168,26 +168,12 @@ export default function App() {
     (piece.style === 'raincoat' || piece.waterproof)
   ), [garments])
   const rain = personal.rain && rainLayers.length > 0
-  const { matchingLooks, guideLooks } = useMemo(() => {
+  const { matchingLooks, seasonalLooks, guideLooks } = useMemo(() => {
     const focusIds = focusPieces.map(piece => piece.id)
     const hidden = new Set(personal.hidden)
     const available = garments.filter(piece => !personal.unavailable.includes(piece.id))
     const focusedRecipes = focusIds.flatMap(id => outfitsById.get(focusGuideIds.get(id) ?? '') ?? [])
-    const recipes = recommendOutfits([...curatedOutfits, ...focusedRecipes], garments, season, occasion)
     const suitableLayers = rain ? rainLayers.filter(piece => piece.seasons.includes(season) && !personal.unavailable.includes(piece.id)) : []
-    const rainVariations: Outfit[] = suitableLayers.flatMap(layer => recipes.filter(outfit =>
-      outfit.items.layers !== layer.id && outfit.items.tops !== layer.id
-    ).map(outfit => ({
-      ...outfit,
-      id: `${outfit.id}-rain-${layer.id}`,
-      name: `${outfit.name} · rain layer`,
-      subtitle: `With your ${layer.name}`,
-      items: { ...outfit.items, layers: layer.id },
-      origin: 'styled',
-      image: undefined,
-      note: `${layer.name} added for rain.`,
-      sourceLabel: 'Personal rain variation',
-    })))
     function fitsFilters(outfit: Outfit) {
       const ids = Object.values(outfit.items)
       return !hidden.has(outfit.id) && focusIds.every(id => ids.includes(id)) &&
@@ -199,28 +185,48 @@ export default function App() {
       personal.history,
     )
 
-    const seen = new Set<string>()
-    const exact = recommendOutfits([...recipes, ...rainVariations], available, season, occasion).filter(outfit => {
-      const key = composition(outfit.items)
-      if (!fitsFilters(outfit) || seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-    const rankedExact = rankOutfits(exact, personal.pinned, personal.history)
-    if (!focusIds.length || exact.length >= 3) return { matchingLooks: rankedExact, guideLooks }
+    function matchCollection(library: Outfit[]) {
+      const recipes = recommendOutfits(library, garments, season, occasion).filter(outfit => !hidden.has(outfit.id))
+      const rainVariations: Outfit[] = suitableLayers.flatMap(layer => recipes.filter(outfit =>
+        outfit.items.layers !== layer.id && outfit.items.tops !== layer.id
+      ).map(outfit => ({
+        ...outfit,
+        id: `${outfit.id}-rain-${layer.id}`,
+        name: `${outfit.name} · rain layer`,
+        subtitle: `With your ${layer.name}`,
+        items: { ...outfit.items, layers: layer.id },
+        origin: 'styled',
+        image: undefined,
+        note: `${layer.name} added for rain.`,
+        sourceLabel: 'Personal rain variation',
+      })))
+      const seen = new Set<string>()
+      const exact = recommendOutfits([...recipes, ...rainVariations], available, season, occasion).filter(outfit => {
+        const key = composition(outfit.items)
+        if (!fitsFilters(outfit) || seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      const rankedExact = rankOutfits(exact, personal.pinned, personal.history)
+      if (!focusIds.length || exact.length >= 3) return rankedExact
 
-    const adapted = adaptFocusOutfits(recipes.filter(outfit => !hidden.has(outfit.id)), garments, focusIds)
-    const alternatives = recommendOutfits(adapted, available, season, occasion).filter(outfit => {
-      const key = composition(outfit.items)
-      if (!fitsFilters(outfit) || seen.has(key) || archivedCompositions.has(key)) return false
-      seen.add(key)
-      return true
-    })
-    const matchingLooks = [...rankedExact, ...rankOutfits(alternatives, personal.pinned, personal.history).slice(0, 3 - exact.length)]
-    return { matchingLooks, guideLooks }
+      const adapted = adaptFocusOutfits(recipes, garments, focusIds)
+      const alternatives = recommendOutfits(adapted, available, season, occasion).filter(outfit => {
+        const key = composition(outfit.items)
+        if (!fitsFilters(outfit) || seen.has(key) || archivedCompositions.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      return [...rankedExact, ...rankOutfits(alternatives, personal.pinned, personal.history).slice(0, 3 - exact.length)]
+    }
+    return {
+      matchingLooks: matchCollection([...curatedOutfits, ...focusedRecipes]),
+      seasonalLooks: matchCollection(seasonalOutfits),
+      guideLooks,
+    }
   }, [byId, focusPieces, garments, guideOccasion, occasion, personal.hidden, personal.history, personal.pinned, personal.temperature, personal.unavailable, rain, rainLayers, season])
   const compatible = browsingGuides ? guideLooks
-    : recommendationView === 'styled' ? matchingLooks.filter(outfit => outfit.origin === 'styled') : matchingLooks
+    : recommendationView === 'styled' ? seasonalLooks : matchingLooks
   const garmentList = garments.filter(g => (g.category === category || g.wearableAs?.includes(category)) && (page !== 'wardrobe' || wardrobeSeason === 'All seasons' || g.seasons.includes(wardrobeSeason)) && (g.ownership === 'confirmed' || (page === 'wardrobe' && showRecommended && g.ownership === 'recommended')) && `${g.name} ${g.colorName}`.toLowerCase().includes(search.toLowerCase()))
   const outerwear = garments.filter(g => (g.category === 'layers' || g.wearableAs?.includes('layers')) && g.ownership === 'confirmed')
   useEffect(() => { if (!notice) return; const id = window.setTimeout(() => setNotice(''), 5000); return () => clearTimeout(id) }, [notice])
@@ -258,9 +264,18 @@ export default function App() {
   function cacheLook(items:Selection) {if(!('serviceWorker' in navigator)){setNotice('Offline storage is unavailable in this browser.');return}setNotice('Saving outfit photos for offline use…');offlineLook(items,garments,studioPhoto(items,garments,allOutfits)?.src)?.catch(()=>setNotice('Offline storage is unavailable. Try again when connected.'))}
   function updateSelection(next: Selection) { setPrevious(selection); setSelection(ownedSelection(next, garments)) }
   function tryOutfit(outfit: Outfit) { updateSelection({ ...outfit.items }); setEditingLook(null); setPage('studio'); setNotice(`Now trying “${outfit.name}”.`); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }
+  function updateWeather(change: Partial<Pick<Personal, 'temperature' | 'rain'>>) {
+    const today = localDay()
+    setPersonal(current => ({
+      ...current,
+      ...(current.weatherDate === today ? {} : { temperature: '', rain: false }),
+      ...change,
+      weatherDate: today,
+    }))
+    setVisibleLooks(6)
+  }
   function changeFocus(ids: string[]) {
     setPersonal(current => ({ ...current, focusPieces: ids }))
-    if (!browsingGuides) setRecommendationView('all')
     setVisibleLooks(6)
   }
   function browseGuideOutfits() {
@@ -345,7 +360,7 @@ export default function App() {
           </section>
           <div className="personal-bar">{editingLook&&<><span>Editing {saved.find(l=>l.id===editingLook)?.name}</span><button onClick={()=>setEditingLook(null)}>Cancel editing</button></>}{!online&&<span className="offline-status">Offline · Your cached outfits are available in 2D.</span>}<button onClick={jumpToFocusPicker}>Build around a piece <ArrowDown size={14} aria-hidden="true"/></button><button onClick={wearToday} disabled={!complete}>Wore this today</button><button onClick={()=>cacheLook(selection)}>Keep outfit offline</button>{personal.history[0]&&<span className="history-entry">Last recorded: {personal.history[0].date}</span>}</div><div className="approximation"><CircleHelp size={13}/><span>Mannequin views illustrate colours and combinations. Garment shapes, fit and unseen details are approximate.</span>{previous && <button onClick={() => { setSelection(previous); setPrevious(null); setNotice('Previous outfit restored.') }}>Undo last change</button>}</div>
           <section className="recommendation-section">
-            <div className="section-title"><div><h2 ref={recommendationHeading} tabIndex={-1}>{browsingGuides ? 'Outfits from your guides' : <>Right for the <em>occasion.</em></>}</h2>{!browsingGuides && <p>A curated selection for {season.toLowerCase()} · {occasion.toLowerCase()}.</p>}</div><span className="outlined-count" aria-live="polite">{compatible.length} {compatible.length === 1 ? 'look' : 'looks'}</span></div>
+            <div className="section-title"><div><h2 ref={recommendationHeading} tabIndex={-1}>{browsingGuides ? 'Outfits from your guides' : <>Right for the <em>occasion.</em></>}</h2>{!browsingGuides && <p>{recommendationView === 'styled' ? 'Seasonal edits' : 'Curated picks'} for {season.toLowerCase()} · {occasion.toLowerCase()}{personal.temperature !== '' && ` · ${personal.temperature} °C`}.</p>}</div><span className="outlined-count" aria-live="polite">{compatible.length} {compatible.length === 1 ? 'look' : 'looks'}</span></div>
             <FocusPiecePicker garments={garments} pieces={focusPieces} unavailable={personal.unavailable} onChange={changeFocus}/>
             <div className={browsingGuides ? 'context-bar context-bar--guide' : 'context-bar'} role="group" aria-label="Outfit recommendation filters">
               {browsingGuides
@@ -359,8 +374,20 @@ export default function App() {
                 : <div className="occasion-options" aria-label="Occasion">{occasions.map((o, i) => { const Icon = [Coffee, Utensils, Heart, Users, Leaf][i]; return <button className={occasion === o ? 'active' : ''} onClick={() => setOccasion(o)} key={o} aria-pressed={occasion === o}><Icon size={15}/>{o}</button> })}</div>}
               <label className="season-select">{(() => { const Icon = seasonIcons[season]; return <Icon size={15}/> })()}<select value={season} onChange={e => changeSeason(e.target.value as Season)} aria-label="Season">{seasons.map(s => <option key={s}>{s}</option>)}</select><ChevronDown size={14}/></label>
             </div>
-            <div className="weather-controls"><label>Temperature °C<input aria-label="Temperature °C" type="number" min="-30" max="50" placeholder="Any" value={personal.temperature} onChange={e=>{setPersonal(p=>({...p,temperature:e.target.value === '' ? '' : String(Math.max(-30,Math.min(50,Number(e.target.value))))}));setVisibleLooks(6)}}/></label><label><input type="checkbox" checked={rain} disabled={!rainLayers.length} onChange={e=>{setPersonal(p=>({...p,rain:e.target.checked}));setVisibleLooks(6)}}/>Rain — require rain-suitable outerwear</label></div><p className="history-entry">{rainLayers.length ? 'Weather matching uses your item settings and broad warmth rules.' : 'Add waterproof outerwear to enable the rain filter.'}</p>{!!personal.hidden.length&&<button onClick={()=>setPersonal(p=>({...p,hidden:[]}))}>Restore hidden suggestions ({personal.hidden.length})</button>}
-            <div className="recommendation-tabs" role="group" aria-label="Outfit collection"><button aria-pressed={recommendationView === 'all'} onClick={() => setRecommendationView('all')}>Curated picks<span className="collection-count">{matchingLooks.length}</span></button><button aria-pressed={recommendationView === 'styled'} onClick={() => setRecommendationView('styled')}><Sparkles size={14}/>Seasonal edits</button><button aria-pressed={browsingGuides} onClick={() => setRecommendationView('guide')}><Layers3 size={14}/>From your guides</button></div>
+            <div className="weather-controls">
+              <label>Temperature °C<input aria-label="Temperature °C" type="number" min="-30" max="50" placeholder="Any" value={personal.temperature} onChange={event => {
+                const value = event.currentTarget.value
+                updateWeather({ temperature: value === '' ? '' : String(Math.max(-30, Math.min(50, Number(value)))) })
+              }}/></label>
+              {personal.temperature !== '' && <button className="clear-temperature" onClick={() => updateWeather({ temperature: '' })}>Show all temperatures</button>}
+              <label><input type="checkbox" checked={rain} disabled={!rainLayers.length} onChange={event => updateWeather({ rain: event.currentTarget.checked })}/>Rain — require rain-suitable outerwear</label>
+            </div>
+            <p className="history-entry">{rainLayers.length ? 'Weather matching uses your item settings and broad warmth rules.' : 'Add waterproof outerwear to enable the rain filter.'}</p>{!!personal.hidden.length&&<button onClick={()=>setPersonal(p=>({...p,hidden:[]}))}>Restore hidden suggestions ({personal.hidden.length})</button>}
+            <div className="recommendation-tabs" role="group" aria-label="Outfit collection">
+              <button aria-pressed={recommendationView === 'all'} onClick={() => setRecommendationView('all')}>Curated picks<span className="collection-count">{matchingLooks.length}</span></button>
+              <button aria-pressed={recommendationView === 'styled'} onClick={() => setRecommendationView('styled')}><Sparkles size={14}/>Seasonal edits<span className="collection-count">{seasonalLooks.length}</span></button>
+              <button aria-pressed={browsingGuides} onClick={() => setRecommendationView('guide')}><Layers3 size={14}/>From your guides<span className="collection-count">{guideLooks.length}</span></button>
+            </div>
             <p className="styling-image-note">Model photos illustrate your wardrobe combinations. Exact prints, cuts and fit may vary.</p>
             <div className="outfit-grid">{compatible.slice(0, visibleLooks).map((o, i) => renderOutfitCard(o, i))}</div>
             {compatible.length === 0 && <div className="empty-state"><Leaf/><h3>No matching looks</h3><p>{focusPieces.some(piece => personal.unavailable.includes(piece.id))

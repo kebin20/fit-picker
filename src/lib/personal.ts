@@ -2,7 +2,7 @@ import type { Garment, Selection, Season, Occasion, Category } from '../types'
 import { garmentPhoto } from './garment-photos'
 import { mannequinOfflineUrls } from './mannequin-renders'
 export interface Wear { date: string; items: Selection }
-export interface Personal { draft?: Selection; season?: Season; occasion?: Occasion; focusPieces: string[]; unavailable: string[]; history: Wear[]; pinned: string[]; hidden: string[]; edits: Garment[]; temperature: string; rain: boolean }
+export interface Personal { draft?: Selection; season?: Season; occasion?: Occasion; focusPieces: string[]; unavailable: string[]; history: Wear[]; pinned: string[]; hidden: string[]; edits: Garment[]; temperature: string; rain: boolean; weatherDate?: string }
 export const personalKey = 'fit-picker:personal:v1'
 export const defaults: Personal = { focusPieces: [], unavailable: [], history: [], pinned: [], hidden: [], edits: [], temperature: '', rain: false }
 const cats = ['tops','layers','bottoms','shoes']; const seasons = ['Autumn','Winter','Spring','Summer']
@@ -30,8 +30,11 @@ export function validatePersonal(value: unknown): Personal {
  if (p.season !== undefined && !seasons.includes(p.season)) throw Error('Invalid season')
  if (p.occasion !== undefined && !['Everyday','Dinner','Date night','With friends','Outdoors'].includes(p.occasion)) throw Error('Invalid occasion')
  if (typeof p.temperature !== 'string' || (p.temperature !== '' && (!Number.isFinite(Number(p.temperature)) || Number(p.temperature) < -30 || Number(p.temperature) > 50)) || typeof p.rain !== 'boolean') throw Error('Invalid weather preferences')
+ if (p.weatherDate !== undefined && (typeof p.weatherDate !== 'string' || !validDay(p.weatherDate))) throw Error('Invalid weather date')
+ // Weather is for the day it was entered. Older backups did not date it.
+ const weather = p.weatherDate === localDay() ? {} : { temperature: '', rain: false, weatherDate: undefined }
  const legacyPieces = locks?.flatMap(slot => p.draft?.[slot] ?? []) ?? []
- return { ...defaults, ...p, focusPieces: p.focusPieces ?? [...new Set(legacyPieces)].slice(0, 2), edits: p.edits.map(g => ({ ...g, ownership: 'confirmed' })) }
+ return { ...defaults, ...p, ...weather, focusPieces: p.focusPieces ?? [...new Set(legacyPieces)].slice(0, 2), edits: p.edits.map(g => ({ ...g, ownership: 'confirmed' })) }
 }
 export function readPersonal(): Personal { try { return validatePersonal(JSON.parse(localStorage.getItem(personalKey) || 'null')) } catch { return { ...defaults } } }
 export function weatherSuitable(items: Garment[], temperature: string, rain: boolean, layerId?: string) {

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { version as appVersion } from '../package.json'
-import { ArrowDown, ArrowRight, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Coffee, Flower2, Grid2X2, Shirt as Hanger, Heart, Layers3, Leaf, Minus, Plus, RotateCcw, Search, Shirt, Snowflake, Sparkles, Sun, Users, Utensils, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Coffee, Flower2, Grid2X2, Shirt as Hanger, Heart, Layers3, Leaf, Minus, Plus, RotateCcw, Search, Shirt, Snowflake, Star, Sparkles, Sun, Users, Utensils, X } from 'lucide-react'
 import type { Category, Garment, Occasion, Outfit, Season, Selection } from './types'
 import { garments as baseGarments, outfits } from './data/wardrobe'
 import { recommendOutfits } from './lib/recommendations'
@@ -18,6 +18,7 @@ import { sourceGuides as sourceInfo } from './data/source-guides'
 import { seasonalOutfits } from './data/seasonal-outfits'
 import { guideQuickIdeas } from './data/guide-quick-ideas'
 import { curatedOutfitIds, focusGuideIds } from './data/curated-outfits'
+import { seasonalTopPicks } from './data/seasonal-top-picks'
 import FocusPiecePicker from './components/FocusPiecePicker'
 import { adaptFocusOutfits } from './lib/focus-outfits'
 import { validateBackup } from './lib/backup'
@@ -39,7 +40,13 @@ const Mannequin = lazy(() => import('./components/Mannequin').catch(()=>({defaul
 const categories: { id: Category; name: string; singular: string }[] = [{ id: 'tops', name: 'Tops', singular: 'Top' }, { id: 'layers', name: 'Outerwear', singular: 'Outerwear' }, { id: 'bottoms', name: 'Bottoms', singular: 'Bottom' }, { id: 'shoes', name: 'Shoes', singular: 'Shoes' }]
 const seasons: Season[] = ['Autumn', 'Winter', 'Spring', 'Summer']
 const occasions: Occasion[] = ['Everyday', 'Dinner', 'Date night', 'With friends', 'Outdoors']
-type Page = 'studio' | 'wardrobe' | 'saved'
+const pages = [
+  { id: 'studio', name: 'Outfit studio', shortName: 'Studio', icon: Hanger },
+  { id: 'top', name: 'Top 10', shortName: 'Top 10', icon: Star },
+  { id: 'wardrobe', name: 'My wardrobe', shortName: 'Wardrobe', icon: Grid2X2 },
+  { id: 'saved', name: 'Saved looks', shortName: 'Saved', icon: Bookmark },
+] as const
+type Page = typeof pages[number]['id']
 const storageKey = 'fit-picker:saved:v1'
 function sameOutfit(selection: Selection, outfit: Outfit) { return sameSelection(selection, outfit.items) }
 function LookPieces({ selection, garments }: { selection: Selection; garments: Garment[] }) {
@@ -59,6 +66,8 @@ export default function App() {
   useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)}},[])
   const [page, setPage] = useState<Page>('studio')
   const [season, setSeason] = useState<Season>(personal.season || 'Autumn')
+  const [topPickSeason, setTopPickSeason] = useState<Season>()
+  const featuredSeason = topPickSeason ?? season
   const [occasion, setOccasion] = useState<Occasion>(personal.occasion || 'Everyday')
   const [guideOccasion, setGuideOccasion] = useState<Occasion | ''>('')
   const [recommendationView, setRecommendationView] = useState<'all' | 'styled' | 'guide'>('all')
@@ -225,6 +234,16 @@ export default function App() {
       guideLooks,
     }
   }, [byId, focusPieces, garments, guideOccasion, occasion, personal.hidden, personal.history, personal.pinned, personal.temperature, personal.unavailable, rain, rainLayers, season])
+  const topPicks = useMemo(() => {
+    if (page !== 'top') return []
+    const reasons = new Map(seasonalTopPicks[featuredSeason])
+    const candidates = Array.from(reasons.keys()).flatMap(id => outfitsById.get(id) ?? [])
+    const available = garments.filter(piece => !personal.unavailable.includes(piece.id))
+    return recommendOutfits(candidates, available, featuredSeason)
+      .filter(outfit => !personal.hidden.includes(outfit.id))
+      .slice(0, 10)
+      .map(outfit => ({ outfit, reason: reasons.get(outfit.id)! }))
+  }, [page, featuredSeason, garments, personal.unavailable, personal.hidden])
   const compatible = browsingGuides ? guideLooks
     : recommendationView === 'styled' ? seasonalLooks : matchingLooks
   const garmentList = garments.filter(g => (g.category === category || g.wearableAs?.includes(category)) && (page !== 'wardrobe' || wardrobeSeason === 'All seasons' || g.seasons.includes(wardrobeSeason)) && (g.ownership === 'confirmed' || (page === 'wardrobe' && showRecommended && g.ownership === 'recommended')) && `${g.name} ${g.colorName}`.toLowerCase().includes(search.toLowerCase()))
@@ -314,29 +333,37 @@ export default function App() {
   }
   function changeSeason(next: Season) { setSeason(next) }
   useEffect(() => { setVisibleLooks(6) }, [season, occasion, guideOccasion, recommendationView])
-  function renderOutfitCard(outfit: Outfit, index: number) {
+  function renderOutfitCard(outfit: Outfit, index: number, pickReason?: string) {
+    const reason = pickReason ?? (outfit.origin === 'styled' ? outfit.note : undefined)
     const label = outfit.origin === 'styled'
       ? `${outfit.seasons[0]} · ${outfit.sourceLabel.split(' · ').at(-1)}`
       : outfit.sourceLabel
     return <article className="outfit-card" key={outfit.id} data-outfit-id={outfit.id}>
       <div className="outfit-image"><OutfitPreview outfit={outfit} garments={garments}/><span className="look-number">{String(index + 1).padStart(2, '0')}</span><span className="outfit-vibe">{outfit.vibe}</span></div>
-      <div className="outfit-content"><span className="eyebrow">{label}</span><h3>{outfit.name}</h3><p>{outfitSummary(outfit, garments)}</p>{outfit.origin === 'styled' && outfit.note && <p className="outfit-reason">{outfit.note}</p>}<div className="look-swatches">{Object.values(outfit.items).map(id => <span key={id} style={{ background: byId.get(id)?.color }} title={byId.get(id)?.name}/>)}</div><button onClick={() => tryOutfit(outfit)}>Try this look <ArrowRight size={15}/></button><div className="look-actions"><button aria-pressed={personal.pinned.includes(outfit.id)} onClick={()=>toggle('pinned',outfit.id)}>Favourite</button><button onClick={()=>toggle('hidden',outfit.id)}>Hide suggestion</button></div></div>
+      <div className="outfit-content"><span className="eyebrow">{label}</span><h3>{outfit.name}</h3><p>{outfitSummary(outfit, garments)}</p>{reason && <p className="outfit-reason">{reason}</p>}<div className="look-swatches">{Object.values(outfit.items).map(id => <span key={id} style={{ background: byId.get(id)?.color }} title={byId.get(id)?.name}/>)}</div><button onClick={() => tryOutfit(outfit)}>Try this look <ArrowRight size={15}/></button><div className="look-actions"><button aria-pressed={personal.pinned.includes(outfit.id)} onClick={()=>toggle('pinned',outfit.id)}>Favourite</button><button onClick={()=>toggle('hidden',outfit.id)}>Hide suggestion</button></div></div>
     </article>
   }
-  const navigation = <>{([{ id: 'studio', name: 'Outfit studio', icon: Hanger }, { id: 'wardrobe', name: 'My wardrobe', icon: Grid2X2 }, { id: 'saved', name: 'Saved looks', icon: Bookmark }] as const).map(nav => <button key={nav.id} aria-label={nav.name} title={nav.name} onClick={() => navigate(nav.id)} className={`nav-item ${page === nav.id ? 'active' : ''}`} aria-current={page === nav.id ? 'page' : undefined}><nav.icon size={19}/><span>{nav.name}</span>{nav.id === 'saved' && saved.length > 0 && <small>{saved.length}</small>}</button>)}</>
+  function renderNavigation(compact = false) {
+    return pages.map(nav => <button key={nav.id} aria-label={nav.name} title={nav.name} onClick={() => navigate(nav.id)} className={`nav-item ${page === nav.id ? 'active' : ''}`} aria-current={page === nav.id ? 'page' : undefined}><nav.icon size={19}/><span>{compact ? nav.shortName : nav.name}</span>{nav.id === 'saved' && saved.length > 0 && <small>{saved.length}</small>}</button>)
+  }
 
   return <div className="app-shell">
     <aside className="sidebar" inert={overlayOpen}>
       <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate('studio') }}><img src="/icon-192.png" alt=""/><span>fit picker<span className="brand-dot">.</span></span></a>
-      <nav aria-label="Main navigation">{navigation}</nav>
+      <nav aria-label="Main navigation">{renderNavigation()}</nav>
       <div className="sidebar-inspiration"><p className="eyebrow">FIND YOUR NEXT LOOK</p><button onClick={() => { skipPageReset.current = page !== 'studio'; setPage('studio'); requestAnimationFrame(() => document.querySelector('.recommendation-section')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })) }}><Sparkles size={16}/>Outfit inspiration<ArrowRight size={13}/></button></div>
       <div className="sidebar-bottom"><button className="source-link" onClick={() => openModal('sources')}><CircleHelp size={16}/> Your wardrobe guides <ArrowRight size={14}/></button><div className="profile"><div className="avatar">K</div><div><strong>Kevin’s wardrobe</strong><small>Your personal edit</small></div><span className="profile-dot"/></div></div>
     </aside>
 
     <div className="main-shell" inert={overlayOpen}>
-      <header className="topbar"><span className="breadcrumb">Your wardrobe <ChevronRight size={13}/> <strong>{page === 'studio' ? 'Outfit studio' : page === 'wardrobe' ? 'My wardrobe' : 'Saved looks'}</strong></span><span className="topbar-note"><span/> A wardrobe, thoughtfully put together</span><button className="mobile-brand" onClick={() => navigate('studio')}><img src="/icon-192.png" alt=""/>fit picker.</button><button className="help-button" aria-label="About Fit Picker" onClick={() => openModal('about')}><CircleHelp size={19}/></button></header>
+      <header className="topbar"><span className="breadcrumb">Your wardrobe <ChevronRight size={13}/> <strong>{pages.find(item => item.id === page)?.name}</strong></span><span className="topbar-note"><span/> A wardrobe, thoughtfully put together</span><button className="mobile-brand" onClick={() => navigate('studio')}><img src="/icon-192.png" alt=""/>fit picker.</button><button className="help-button" aria-label="About Fit Picker" onClick={() => openModal('about')}><CircleHelp size={19}/></button></header>
       <main>
-        <div className="page-heading"><div><div className="eyebrow"><span className="tiny-line"/> YOUR EVERYDAY, WELL DRESSED</div><h1 tabIndex={-1}>{page === 'studio' ? <>A good day starts<br className="mobile-break"/> with a good <em>fit.</em></> : page === 'wardrobe' ? <>Your wardrobe, <em>considered.</em></> : <>Good looks, <em>on repeat.</em></>}</h1>{page !== 'studio' && <p>{page === 'wardrobe' ? 'Every piece from your seasonal guides, all in one place.' : 'Your favourite combinations, ready for the next time.'}</p>}</div><button className="guide-button" aria-label="View style guides" title="View style guides" onClick={() => openModal('sources')}><Layers3 size={16}/><span>View style guides</span><ArrowRight size={15}/></button></div>
+        <div className="page-heading"><div>
+          {page !== 'top' && <div className="eyebrow"><span className="tiny-line"/> YOUR EVERYDAY, WELL DRESSED</div>}
+          <h1 tabIndex={-1}>{page === 'studio' ? <>A good day starts<br className="mobile-break"/> with a good <em>fit.</em></> : page === 'wardrobe' ? <>Your wardrobe, <em>considered.</em></> : page === 'top' ? <>Your seasonal <em>Top 10.</em></> : <>Good looks, <em>on repeat.</em></>}</h1>
+          {page === 'wardrobe' && <p>Every piece from your seasonal guides, all in one place.</p>}
+          {page === 'saved' && <p>Your favourite combinations, ready for the next time.</p>}
+        </div><button className="guide-button" aria-label="View style guides" title="View style guides" onClick={() => openModal('sources')}><Layers3 size={16}/><span>View style guides</span><ArrowRight size={15}/></button></div>
 
 
 
@@ -399,13 +426,24 @@ export default function App() {
           </section>
         </>}
 
+        {page === 'top' && <section className="top-picks-page" aria-label="Seasonal top outfits">
+          <div className="category-tabs top-picks-seasons" role="group" aria-label="Top 10 season">
+            {seasons.map(option => <button key={option} className={featuredSeason === option ? 'active' : ''} aria-pressed={featuredSeason === option} onClick={() => setTopPickSeason(option)}>{option}</button>)}
+          </div>
+          {topPicks.length < 10 && <p className="top-picks-availability" role="status">{topPicks.length
+            ? `${topPicks.length} picks available for ${featuredSeason.toLowerCase()}.`
+            : `No picks available for ${featuredSeason.toLowerCase()}.`} Hidden looks and outfits with unavailable pieces are skipped.</p>}
+          <div className="outfit-grid">{topPicks.map(({ outfit, reason }, index) => renderOutfitCard(outfit, index, reason))}</div>
+          {personal.hidden.length > 0 && <div className="personal-bar"><button onClick={() => setPersonal(current => ({ ...current, hidden: [] }))}>Restore hidden suggestions ({personal.hidden.length})</button></div>}
+        </section>}
+
         {page === 'wardrobe' && <section className="wardrobe-page"><div className="personal-bar"><button onClick={()=>openEditor('new')}>Add garment</button></div><div className="wardrobe-toolbar"><label className="search"><Search size={17}/><input placeholder="Find a piece or colour…" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search wardrobe"/></label><label className="wardrobe-season-filter">Season<span className="select-control"><select aria-label="Wardrobe season" value={wardrobeSeason} onChange={e => setWardrobeSeason(e.target.value as Season | 'All seasons')}><option>All seasons</option>{seasons.map(value => <option key={value}>{value}</option>)}</select><ChevronDown size={14} aria-hidden="true"/></span></label><label className="suggested-toggle"><input type="checkbox" checked={showRecommended} onChange={e => setShowRecommended(e.target.checked)}/> Show suggested pieces</label></div><div className="category-tabs">{categories.map(c => <button key={c.id} onClick={() => setCategory(c.id)} aria-pressed={category === c.id} className={category === c.id ? 'active' : ''}>{c.name}</button>)}</div><div className="wardrobe-full-grid">{garmentList.map(g => <article key={g.id} data-garment-id={g.id} className="wardrobe-item"><WardrobePhoto garment={g}/><h3>{g.name}</h3>{g.ownership === 'recommended' && <p className="suggested-piece-note">Suggested · not confirmed</p>}{personal.unavailable.includes(g.id)&&<p className="availability">Unavailable / in laundry</p>}<div className="item-actions"><button onClick={()=>openEditor(g)}>Edit piece</button><button aria-pressed={personal.unavailable.includes(g.id)} onClick={()=>toggle('unavailable',g.id)}>{personal.unavailable.includes(g.id)?'Mark available':'In laundry / unavailable'}</button></div><p>{g.note || `${g.seasons.join(' / ')} · From your style guides`}</p><button disabled={g.ownership === 'recommended'} onClick={() => selectGarment(g)}>{g.ownership === 'recommended' ? 'Suggested in original guide' : 'Try in studio'}<ArrowRight size={15}/></button></article>)}</div>{!garmentList.length && <div className="empty-state"><Search/><h3>No pieces found.</h3><p>Try a different season, colour or category.</p></div>}</section>}
 
         {page === 'saved' && <section className="saved-page"><div className="personal-bar"><button onClick={exportData}>Export backup</button><label>Import backup<input aria-label="Import backup" type="file" accept="application/json,.json" onChange={e=>{importData(e.target.files?.[0]);e.target.value=''}}/></label>{deleted&&<button onClick={()=>{if(persist([deleted,...saved.filter(l=>l.id!==deleted.id)]))setDeleted(null)}}>Undo delete</button>}{restorePoint&&<button onClick={()=>{if(restore(restorePoint))setRestorePoint(null)}}>Undo restore</button>}</div>{pendingImport&&<div className="backup-preview" role="status"><p>Restore {pendingImport.saved.length} saved looks and {pendingImport.personal.edits.length} garment edits? This replaces the data in this browser.</p><button onClick={()=>{const previous={personal:{...personal,draft:selection,season,occasion},saved};if(restore(pendingImport))setRestorePoint(previous)}}>Replace with this backup</button><button onClick={()=>setPendingImport(null)}>Cancel import</button></div>}{!!personal.history.length&&<details><summary>Wear history ({personal.history.length})</summary>{personal.history.slice(0,30).map((h,i)=><p className="history-entry" key={i}>{h.date} · {Object.values(h.items).map(id=>byId.get(id)?.name).filter(Boolean).join(' + ')} <button onClick={()=>setPersonal(p=>({...p,history:p.history.filter((_,n)=>n!==i)}))}>Remove entry</button></p>)}</details>}{saved.length ? <><p className="saved-explainer">Saved on this browser. These looks stay here when you come back.</p><div className="saved-grid">{saved.map(look => <article className="saved-card" key={look.id}><LookPieces selection={look.items} garments={garments}/><div className="saved-card-content"><h3>{look.name}</h3><div className="look-actions"><button onClick={()=>editSavedLook(look)}>Edit saved look</button><button onClick={()=>cacheLook(look.items)}>Keep offline</button></div><p>{Object.values(look.items).some(id => byId.get(id)?.ownership === 'not-owned') ? 'This look has a removed item. Open it in the studio to choose a replacement.' : `${Object.values(look.items).filter(Boolean).length} pieces · Your personal combination`}</p><div><button onClick={() => { setEditingLook(null); updateSelection(look.items); setPage('studio') }}>Wear it again <ArrowRight size={15}/></button><button className="delete-look" aria-label={`Delete ${look.name}`} onClick={() => { if (persist(saved.filter(v => v.id !== look.id))) {setDeleted(look);setNotice('Saved look removed. Use Undo delete to restore it.')} }}><X size={17}/></button></div></div></article>)}</div></> : <div className="empty-state saved-empty"><Bookmark size={32}/><h2>Your favourites belong here.</h2><p>Build a look in the studio, then save it for another day.</p><button className="primary-button" onClick={() => setPage('studio')}>Find your next fit <ArrowRight size={16}/></button></div>}</section>}
         <footer className="footer"><span>FIT PICKER</span><span className="app-version" aria-label={`App version ${appVersion}`}>v{appVersion}</span><button onClick={() => openModal('about')}>Made for your everyday <ArrowRight size={13}/></button></footer>
       </main>
     </div>
-    <nav ref={mobileNav} className="mobile-nav" aria-label="Mobile navigation" inert={overlayOpen}>{navigation}</nav>
+    <nav ref={mobileNav} className="mobile-nav" aria-label="Mobile navigation" inert={overlayOpen}>{renderNavigation(true)}</nav>
     {editor&&<WardrobeEditor garment={editor==='new'?undefined:editor} onClose={()=>setEditor(null)} onSave={g=>{try{const next={...personal,edits:[...personal.edits.filter(v=>v.id!==g.id),g]};validatePersonal(next);localStorage.setItem(personalKey,JSON.stringify({...next,draft:selection,season,occasion}));setPersonal(next);setCategory(g.category);setSearch('');setEditor(null);setNotice('Garment saved.')}catch(e){return (e as Error).message}}}/>}
     {notice && <div role="status" className="toast"><Check size={16}/>{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification"><X size={15}/></button></div>}
     <dialog ref={dialog} className={`modal ${modal === 'sources' ? 'sources-modal' : ''}`} onCancel={() => setModal(null)} onClick={e => { if (e.target === dialog.current) setModal(null) }}><div className="modal-header"><span className="eyebrow">FIT PICKER / YOUR PERSONAL EDIT</span><button onClick={() => setModal(null)} aria-label="Close dialog"><X size={20}/></button></div>

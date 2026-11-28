@@ -129,7 +129,7 @@ input, select, textarea, .search input, .season-select select,
   .occasion-options button { padding: 9px; font-size: 15px; }
   .season-select { width: 145px; }
   .mobile-nav { min-height: 78px; padding-top: 8px; }
-  .mobile-nav > .nav-item { font-size: 13px; line-height: 1.4; white-space: normal; text-align: center; }
+  .mobile-nav > .nav-item { min-width: 0; font-size: 13px; line-height: 1.4; white-space: normal; text-align: center; }
   .mobile-nav > .nav-item > svg { width: 21px; height: 21px; }
   .footer { margin-bottom: 110px; }
   .toast { bottom: calc(94px + env(safe-area-inset-bottom)); }
@@ -318,3 +318,6 @@ body:has(dialog[open], .editor-backdrop) .mobile-nav { visibility: hidden; point
 .outfit-photograph:not([src]) { visibility: hidden; }
 .recommendation-section h2 { scroll-margin-top: 20px; }
 .sources-modal .browse-guide-outfits { margin: 0 0 24px; }
+
+.top-picks-seasons { margin-bottom: 24px; }
+.top-picks-availability { color: var(--muted); margin-bottom: 18px; line-height: 1.55; }

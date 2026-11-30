@@ -15,7 +15,7 @@ function ownedInSeason(look, season) {
 
 async function revealAll(page) {
   const cards = page.locator('.recommendation-section .outfit-card')
-  const total = Number.parseInt(await page.locator('.recommendation-section .outlined-count').innerText(), 10)
+  const total = Number.parseInt(await page.locator('.recommendation-section .result-count').innerText(), 10)
   expect(Number.isInteger(total)).toBe(true)
   const more = page.getByRole('button', { name: /Show \d+ more looks/ })
   for (let shown = 6; shown < total; shown += 6) {
@@ -44,7 +44,7 @@ for (const { engine, width, height, navigation } of layouts) {
     const firstPiece = page.getByRole('combobox', { name: 'First piece', exact: true })
     const guidesTab = page.getByRole('button', { name: /^From your guides\b/ })
     const curatedTab = page.getByRole('button', { name: /^Curated picks\b/ })
-    const guideHeading = page.getByRole('heading', { name: 'Outfits from your guides', exact: true })
+    const guideHeading = page.getByRole('region', { name: 'Outfit library', exact: true })
 
     await page.goto(url)
     const editsTab = page.getByRole('button', { name: /^Seasonal edits\b/ })
@@ -92,7 +92,7 @@ for (const { engine, width, height, navigation } of layouts) {
     await expect(dialog).not.toBeVisible()
     await expect(guidesTab).toHaveAttribute('aria-pressed', 'true')
     await expect(guideHeading).toBeFocused()
-    await expect(guideHeading).toBeInViewport()
+    await expect(guideHeading).toBeInViewport({ ratio: 0.05 })
     await expect(seasonFilter).toHaveValue('Winter')
     await expect(guideOccasion.locator('option:checked')).toHaveText('All occasions')
 
@@ -118,11 +118,12 @@ for (const { engine, width, height, navigation } of layouts) {
     const summerDinners = outfits.filter(look => ownedInSeason(look, 'Summer') && look.occasions.includes('Dinner'))
     expect(dinnerIds.sort()).toEqual(summerDinners.map(look => look.id).sort())
     const brownAndBeige = cards.filter({ has: page.getByRole('heading', { name: 'Brown & beige', exact: true }) })
-    await brownAndBeige.getByRole('button', { name: 'Try this look', exact: true }).click()
-    await expect(page.locator('.current-look h2')).toHaveText('Brown & beige')
-    await expect(page.locator('.selection-strip')).toContainText('Brown short-sleeve shirt')
-    await expect(page.locator('.selection-strip')).toContainText('Beige trousers')
+    await brownAndBeige.getByRole('button', { name: 'View outfit', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Brown & beige' })).toBeVisible()
+    await expect(page.getByRole('dialog').locator('.flat-look')).toContainText('Brown short-sleeve shirt')
+    await expect(page.getByRole('dialog').locator('.flat-look')).toContainText('Beige trousers')
 
+    await page.keyboard.press('Escape')
     await curatedTab.click()
     const summerCurated = await revealAll(page)
     expect(summerCurated.length).toBeGreaterThan(0)
@@ -141,7 +142,7 @@ for (const { engine, width, height, navigation } of layouts) {
     await nav.getByRole('button', { name: 'My wardrobe', exact: true }).click()
     await page.getByRole('textbox', { name: 'Search wardrobe' }).fill('Solid brown flannel shirt')
     await page.locator('.wardrobe-item[data-garment-id="brown-flannel"]').getByRole('button', { name: 'In laundry / unavailable', exact: true }).click()
-    await nav.getByRole('button', { name: 'Outfit studio', exact: true }).click()
+    await nav.getByRole('button', { name: 'Outfits', exact: true }).click()
     await expect(guideHeading).toBeVisible()
     await expect(firstPiece).toHaveValue('brown-flannel')
     await expect(cards).toHaveCount(0)

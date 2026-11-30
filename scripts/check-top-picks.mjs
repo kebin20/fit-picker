@@ -17,7 +17,7 @@ for (const [engine, width, height] of [[webkit, 320, 568], [webkit, 390, 844], [
     await page.goto(url)
     const mobile = width <= 700
     const nav = page.getByRole('navigation', { name: mobile ? 'Mobile navigation' : 'Main navigation' })
-    const tab = nav.getByRole('button', { name: 'Top 10', exact: true })
+    const tab = nav.getByRole('button', { name: 'Outfits', exact: true })
     const cards = page.locator('.top-picks-page .outfit-card')
     const seasons = page.getByRole('group', { name: 'Top 10 season' })
 
@@ -30,7 +30,7 @@ for (const [engine, width, height] of [[webkit, 320, 568], [webkit, 390, 844], [
     await tab.click()
     await expect(tab).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
-    await expect(nav.getByRole('button')).toHaveCount(4)
+    await expect(nav.getByRole('button')).toHaveCount(3)
     if (mobile) {
       const targets = await nav.getByRole('button').evaluateAll(buttons => buttons.map(button => {
         const box = button.getBoundingClientRect()
@@ -43,6 +43,10 @@ for (const [engine, width, height] of [[webkit, 320, 568], [webkit, 390, 844], [
       const button = seasons.getByRole('button', { name: season, exact: true })
       await button.click()
       await expect(button).toHaveAttribute('aria-pressed', 'true')
+      if (season === 'Autumn') {
+        await expect(cards).toHaveCount(1)
+        await page.getByRole('button', { name: 'See 9 more Autumn picks' }).click()
+      }
       await expect(cards).toHaveCount(10)
       await expect(cards.first()).toHaveAttribute('data-outfit-id', first)
       await expect(cards.locator('.outfit-reason')).toHaveCount(10)
@@ -58,13 +62,18 @@ for (const [engine, width, height] of [[webkit, 320, 568], [webkit, 390, 844], [
     if (mobile) {
       expect(await page.evaluate(() => document.querySelector('.footer button').getBoundingClientRect().bottom <= document.querySelector('.mobile-nav').getBoundingClientRect().top)).toBe(true)
     }
+    const lastOutfit = await cards.last().getAttribute('data-outfit-id')
     await cards.last().getByRole('button', { name: 'Hide suggestion' }).click()
     await expect(cards).toHaveCount(10)
+    await expect(cards.last()).not.toHaveAttribute('data-outfit-id', lastOutfit)
     await page.getByRole('button', { name: 'Restore hidden suggestions (1)' }).click()
     const winner = cards.first()
     const title = await winner.locator('h3').innerText()
-    await winner.getByRole('button', { name: 'Try this look' }).click()
-    await expect(page.locator('.current-look h2')).toHaveText(title)
+    await winner.getByRole('button', { name: 'View outfit' }).click()
+    const dialog = page.getByRole('dialog', { name: title })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.locator('.look-detail-photo img')).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(studioSeason).toHaveValue('Autumn')
     await expect(page.getByLabel('Temperature °C')).toHaveValue('0')
     await expect(page.getByRole('combobox', { name: 'First piece', exact: true })).toHaveValue('navy-bomber')

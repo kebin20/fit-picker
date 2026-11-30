@@ -5,7 +5,7 @@ const validAsset = (response, path) => response?.ok && (path.split('?')[0].endsW
   ? /text\/css/i.test(response.headers.get('content-type') || '')
   : /javascript|ecmascript/i.test(response.headers.get('content-type') || ''))
 const validPhoto = response => response?.ok && /^image\/webp/i.test(response.headers.get('content-type') || '')
-const modelPhotoPath = path => path === '/previews/navy-after-hours-quality-v1.webp' || /^\/outfits\/[a-z0-9-]+\.webp$/.test(path)
+const modelPhotoPath = path => path === '/previews/navy-after-hours-quality-v1.webp' || /^\/outfits\/(?:400\/|800\/)?[a-z0-9-]+\.webp$/.test(path)
 const mannequinPath = path => /^\/mannequin\/v2\/[a-z0-9-]+\.webp$/.test(path)
 async function cachedResponse(request) {
   // Shell and garment files are stored under a same-origin URL-only key.

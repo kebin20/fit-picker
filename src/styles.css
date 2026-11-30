@@ -321,3 +321,32 @@ body:has(dialog[open], .editor-backdrop) .mobile-nav { visibility: hidden; point
 
 .top-picks-seasons { margin-bottom: 24px; }
 .top-picks-availability { color: var(--muted); margin-bottom: 18px; line-height: 1.55; }
+
+.showcase-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 18px; }
+.showcase-controls .top-picks-seasons { width: min(100%, 430px); margin: 0; }
+.showcase-browse { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--green); }
+.outfit-card.featured-outfit { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); background: #f4f6ee; }
+.featured-outfit .outfit-image { height: clamp(360px, 47vw, 510px); }
+.featured-outfit .outfit-content { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: clamp(22px, 4vw, 54px); }
+.featured-outfit .outfit-content h3 { font-size: clamp(26px, 3.4vw, 45px); letter-spacing: -.04em; line-height: 1.1; }
+.featured-outfit .outfit-content > p { font-size: 16px; }
+.featured-outfit .outfit-content > button { margin-top: 8px; }
+.showcase-grid { margin-top: 24px; }
+.showcase-grid[hidden], .look-detail-photo:empty { display: none; }
+.recommendation-section { scroll-margin-top: 18px; }
+.result-count { display: block; color: var(--muted); margin-bottom: 14px; }
+.outfit-photo-fallback { height: 100%; display: grid; place-items: center; padding: 15px; }
+.outfit-photo-fallback .flat-look { width: 100%; padding: 0; gap: 10px; }
+.outfit-photo-fallback .flat-look .garment-art { max-height: 95px; }
+.look-modal .look-detail-photo { height: clamp(220px, 44dvh, 410px); margin-top: 16px; overflow: hidden; border-radius: 8px; }
+.look-modal > .flat-look { padding: 14px 0 0; }
+.look-modal > .flat-look .garment-art { max-height: 105px; }
+.look-modal .look-actions button { min-height: 44px; }
+.look-modal .look-actions .primary-button { background: var(--green); color: white; }
+
+@media (max-width: 700px) {
+  .outfit-card.featured-outfit { grid-template-columns: minmax(0, 1fr); }
+  .featured-outfit .outfit-image { height: clamp(280px, 85vw, 460px); }
+  .featured-outfit .outfit-content { padding: 20px 16px; }
+  .showcase-controls { gap: 2px; }
+}

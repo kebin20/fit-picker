@@ -1,25 +1,23 @@
 # Fit Picker
 
-A personal wardrobe studio for Kevin. Assemble outfits on a fitted retail mannequin, browse seasonal/occasion suggestions drawn from the supplied style guides, and save favourite combinations on your browser.
+A personal wardrobe app for Kevin. Explore featured seasonal outfits, browse the style guides, and save favourite combinations in your browser.
 
 [Open the Cloudflare prototype](https://fit-picker.kaikei-app.workers.dev)
 
 ## Prototype
 
 - React, TypeScript and Vite.
-- The default 2D mannequin uses camera-aligned renders of a featureless retail form and fitted clothing geometry. It supports front/back, worn/base outfits and a separate Pieces view.
-- 43 active product-style garment photographs remain available in My wardrobe and the picker. Their references also supply illustrative fabric/print textures for the fitted form.
-- The optional Three.js preview loads the replacement CC0 body and refitted clothing, with rotation, zoom, outerwear and graceful 2D fallback. Eighteen garment constructions, footwear and all confirmed pieces are supported. Model photos remain a separate preview option.
+- 43 active product-style garment photographs are available in My wardrobe.
 - 41 confirmed garment entries, 2 clearly separated suggested sweatshirts, 8 unowned archive records, and 54 original combinations transcribed from three source images.
 - Seasonal Edit 01: 12 new combinations (three per season), with independent high-resolution styling photographs and why-it-works notes.
 - Seasonal Edit 02: 96 additional combinations (24 per season), each with its own generated full-body model photograph. Every season/occasion has multiple choices; all compositions are distinct from the existing guides and edit.
-- **Top 10** in the main navigation shows ten ranked outfits per season, each with a styling note. The list uses owned pieces, skips hidden and unavailable combinations, and draws replacements from a handpicked reserve. Studio weather, occasion and focus filters apply only in the studio.
+- **Outfits** opens the seasonal Top 10 showcase. Each season has a featured look and an expandable ranking with styling notes. The ranking draws replacements from a handpicked reserve when pieces are unavailable or looks are hidden.
 - Curated picks features 33 outfits, including four looks from the outerwear edit. **Seasonal edits** opens the full eligible seasonal collection. Each tab shows its matching count. Choose the beige coat or black puffer in **Build around a piece** to find them. Open **View style guides → Browse guide outfits** in the studio to see all 45 guide looks that use confirmed pieces, including four Quick Ideas. You can browse by season and optionally narrow by occasion. Spring and summer share a guide.
-- Recommendation filters live under “Right for the occasion”. They change the suggested looks only; the outfit builder shows the confirmed wardrobe independently. Wardrobe browsing has its own season filter.
+- Browse the outfit library below the showcase. The library has its own season, occasion, weather and garment filters.
 - Exact season/occasion filtering over confirmed garments; no AI API, accounts or live-weather dependency.
 - Searchable wardrobe, source guide viewer, local saved looks and responsive desktop/tablet/mobile navigation.
 - Original app icon, favicon, touch icon and web app manifest.
-- Responsive model photographs, deferred offscreen product photos, content-hashed fitted 2D renders and optional compressed glTF assets. Phone 3D caps pixel ratio at 1.5 with 1024-pixel shadows; the renderer stays idle between changes. The fitted 2D mode does not load WebGL or a decoder.
+- Responsive model photographs load near the viewport, with a garment photo fallback.
 - Cloudflare Workers static-assets configuration. No server/database required.
 
 ## Run locally
@@ -115,13 +113,13 @@ The generated icon master is `public/app-icon-master.png`; production sizes are 
 
 ## Personal wardrobe tools (v0.8)
 
-Choose one or two garments under “Build around a piece” to filter recommendations independently of the current outfit. Each suggestion includes the exact selected items. The picker can offer a few close variations on reviewed outfits when needed, using wardrobe images for those combinations. Older slot locks migrate to the first two locked pieces in the saved draft. Mark pieces unavailable/in laundry and record “Wore this today”. Favourites rank first, followed by looks worn less in the past 14 days. Hidden suggestions can be restored. The temperature and rain controls use broad warmth rules and your garment settings. Weather is remembered for the day you enter it. Choose **Show all temperatures** to remove the temperature filter. The rain filter becomes available when your wardrobe includes rain-suitable outerwear. Rain variations use that outerwear and wardrobe images.
+Choose one or two garments under “Build around a piece” to filter the outfit library. Each suggestion includes the exact selected items. The picker can offer a few close variations on reviewed outfits when needed, using wardrobe images for those combinations. Older slot locks migrate to the first two locked pieces in the saved draft. Mark pieces unavailable/in laundry and record “Wore this today”. Favourites rank first, followed by looks worn less in the past 14 days. Hidden suggestions can be restored. The temperature and rain controls use broad warmth rules and your garment settings. Weather is remembered for the day you enter it. Choose **Show all temperatures** to remove the temperature filter. The rain filter becomes available when your wardrobe includes rain-suitable outerwear. Rain variations use that outerwear and wardrobe images.
 
-The current draft, filters, locks and preferences persist locally. Saved looks can be renamed/updated without duplicates, and deletion has an undo. Export a JSON backup from Saved looks; importing previews counts and requires an explicit replacement action, with undo available until reload. Backups include garment edits, resized photos, availability and wear history. Import validation and storage rollback protect the existing data. This is manual transfer, not automatic cloud sync.
+Filters, focus pieces and preferences persist locally. Saved looks can be renamed, and deletion has an undo. Export a JSON backup from Saved looks; importing previews counts and requires an explicit replacement action, with undo available until reload. Backups include garment edits, resized photos, availability and wear history. Import validation and storage rollback protect the existing data. This is manual transfer, not automatic cloud sync.
 
-My wardrobe → Add garment / Edit piece supports photos, colour, garment type, seasons, warmth and notes. Photos are resized to at most 640 px and stored locally (max 180 KB encoded each); a failed storage write reports an error. New garments use the closest illustrative 3D family and can be assembled/saved in the builder. The curated recommendation library remains based on the original wardrobe.
+My wardrobe → Add garment / Edit piece supports photos, colour, garment type, seasons, warmth and notes. Photos are resized to at most 640 px and stored locally (max 180 KB encoded each); a failed storage write reports an error. The curated recommendation library uses the original wardrobe.
 
-“Keep outfit offline” or Saved looks → “Keep offline” stores that outfit’s garment images. On the first explicit offline request, a service worker caches the small app shell; it does not precache the full photo library or 3D models. Open the app online once before using offline favourites. Custom photos remain in local wardrobe data. Fonts use system fallbacks offline. Wardrobe searches are cleared when entering the studio. Baked wrinkle shading is softened without increasing model size.
+“Keep outfit offline” or Saved looks → “Keep offline” stores that outfit’s garment images and available model photo sizes. On the first explicit offline request, a service worker caches the small app shell; it does not precache the full photo library or 3D models. Open the app online once before using offline favourites. Custom photos remain in local wardrobe data. Fonts use system fallbacks offline.
 
 Run `node scripts/check-personal.mjs` against the production preview on port 5174 (or set `FIT_PICKER_URL`) for isolated phone tests including actual offline reload, photo editing, backups and personal filters.
 

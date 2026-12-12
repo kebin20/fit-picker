@@ -7,6 +7,14 @@ import {ownedSelection} from './wardrobe'
 const look={id:'look',name:'Test look',items:{tops:'white-tee',bottoms:'grey-slacks',shoes:'adidas-black'},saved:'2026-11-01'}
 const backup=()=>({version:1,personal:{...defaults},saved:[look]})
 describe('backup integrity',()=>{
+  it('round trips optional weekly pins and cleared occasions while accepting older backups',()=>{
+    const pinned = {...look,rotationWeek:'2026-12-07'}
+    const personal = {...defaults,allOccasions:true}
+    expect(validateBackup({version:1,personal,saved:[pinned]},garments)).toEqual({personal,saved:[pinned]})
+    expect(validateBackup(backup(),garments).saved).toEqual([look])
+    expect(()=>validateBackup({...backup(),saved:[{...look,rotationWeek:'2026-02-30'}]},garments)).toThrow('rotation date')
+    expect(()=>validatePersonal({...defaults,allOccasions:'yes'})).toThrow('Invalid occasion filter')
+  })
   it('rejects duplicate saved IDs before replacing any current data',()=>{
     expect(()=>validateBackup({...backup(),saved:[look,{...look,name:'Another'}]},garments)).toThrow('Duplicate saved look IDs')
   })

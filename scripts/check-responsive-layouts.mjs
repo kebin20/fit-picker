@@ -5,7 +5,9 @@ const output=process.env.FIT_PICKER_REPORT_DIR||'docs/responsive-audit'
 await mkdir(output,{recursive:true})
 const configurations=[
  ['iphone-se',320,568],['iphone-small',375,667],['iphone',390,844],['iphone-large',430,932],
+ ['mobile-breakpoint',700,600],['sidebar-breakpoint',701,600],
  ['ipad-mini',768,1024],['ipad',820,1180],['ipad-landscape',1024,768],['iphone-landscape',844,390],['short-viewport',390,320],
+ ['desktop',1440,900],['wide-desktop',2560,1440],
 ]
 const results=[],errors=[]
 const visible=(page,name)=>page.getByRole('button',{name,exact:true}).first()
@@ -41,6 +43,11 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    await page.addInitScript(()=>localStorage.setItem('fit-picker:saved:v1',JSON.stringify([{id:'layout-check',name:'SavedLook'.repeat(7),items:{tops:'navy-shirt',layers:'brown-overshirt',bottoms:'grey-slacks',shoes:'adidas-black'},saved:'2026-11-16'}])))
    await page.goto(url);await page.evaluate(()=>document.fonts.ready)
    await fits(page)
+   if(width>700) {
+    const columns = await page.locator('.featured-outfit').evaluate(card =>
+      [...card.children].map(column => column.getBoundingClientRect().height))
+    expect(Math.abs(columns[0]-columns[1])).toBeLessThanOrEqual(1)
+   }
    await page.locator('.featured-outfit').getByRole('button',{name:'View outfit',exact:true}).click()
    const save=visible(page,'Save look')
    await unobscured(save)
@@ -64,11 +71,29 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    }
    await page.getByRole('button',{name:'With friends',exact:true}).click()
    await page.getByRole('combobox',{name:'Season',exact:true}).selectOption('Summer')
+   await expect(page.locator('.active-outfit-filters p')).toHaveText('Summer · With friends')
+   await unobscured(visible(page,'Clear filters'))
+   if(name==='iphone'||name==='ipad')await page.screenshot({path:`${output}/${engine}-${name}-filters.png`,animations:'disabled'})
    await fits(page)
    await visible(page,'My wardrobe').click();await fits(page)
    await unobscured(page.locator('.wardrobe-item').last().getByRole('button',{name:'Find outfits with this piece',exact:true}))
    await visible(page,'Saved looks').click();await fits(page)
+   const pin=visible(page,'Pin for this week')
+   await unobscured(pin)
+   await pin.click()
+   const rotation=visible(page,'This week (1)')
+   await unobscured(rotation)
+   await rotation.click()
+   await expect(pin).toHaveAttribute('aria-pressed','true')
+   if(name==='iphone'||name==='ipad'){
+    await rotation.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+    await page.screenshot({path:`${output}/${engine}-${name}-saved.png`,animations:'disabled'})
+   }
    await unobscured(page.getByRole('button',{name:'View outfit',exact:true}))
+   await visible(page,'View outfit').click()
+   await dialogFits(page,'.look-modal[open]')
+   await unobscured(page.getByRole('button',{name:'Keep outfit offline',exact:true}))
+   await visible(page,'Close dialog').click()
    await page.getByRole('button',{name:'Edit saved look',exact:true}).click()
    await dialogFits(page,'.modal[open]')
    await page.getByRole('button',{name:'Close dialog',exact:true}).click();await fits(page)

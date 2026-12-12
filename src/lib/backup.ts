@@ -1,5 +1,5 @@
 import type { Garment } from '../types'
-import { validatePersonal, validSelection, type Personal } from './personal'
+import { validDay, validatePersonal, validSelection, type Personal } from './personal'
 import { mergeWardrobe, selectionFits } from './wardrobe'
 import type { SavedLook } from './saved-looks'
 
@@ -17,5 +17,6 @@ export function validateBackup(value: unknown, base: Garment[]): Backup {
   const saved = data.saved as SavedLook[]
   if (saved.some(look => !look || typeof look.id !== 'string' || !look.id.trim() || look.id.length > 100 || typeof look.name !== 'string' || !look.name.trim() || look.name.length > 100 || !validSelection(look.items) || !selectionFits(look.items,garments))) throw Error('Invalid saved looks.')
   if (new Set(saved.map(look => look.id)).size !== saved.length) throw Error('Duplicate saved look IDs in backup.')
+  if (saved.some(look => look.rotationWeek !== undefined && !validDay(look.rotationWeek))) throw Error('Invalid saved look rotation date.')
   return { personal, saved }
 }

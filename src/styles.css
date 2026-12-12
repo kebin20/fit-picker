@@ -91,7 +91,16 @@ input, select, textarea, .search input, .season-select select,
 .season-select { min-width: 140px; }
 .clear-temperature { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; color: var(--green); }
 .weather-controls label { flex-wrap: wrap; line-height: 1.6; }
-.saved-card-content > .look-actions { flex-wrap: wrap; }
+.saved-card-content > .look-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.saved-card-content > .look-actions button { justify-content: center; padding-inline: 6px; }
+.saved-card-content > .look-actions button:first-child { grid-column: 1 / -1; }
+.saved-card-content .delete-look { min-width: 44px; justify-content: center; }
+.saved-card-content .last-worn { display: flex; justify-content: space-between; gap: 10px; }
+.weather-controls label:has(input[type=checkbox]) { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 44px; }
 .personal-bar > label { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
 .personal-bar input[type=file] { width: 100%; min-width: 0; }
 .saved-card-content button { min-height: 44px; }
@@ -185,8 +194,8 @@ main { padding-bottom: 24px; }
 .sidebar .nav-item.active:hover { color: #fff; }
 .mobile-nav > .nav-item.active:hover { color: #49643a; }
 .wardrobe-item h3, .wardrobe-item p, .saved-card-content h3,
-.current-look h2, .flat-look small, .save-preview span,
-.history-entry, .backup-preview, .modal p { overflow-wrap: anywhere; }
+.outfit-content h3, .outfit-content p, .flat-look small, .save-preview span,
+.history-entry, .backup-preview, .modal h2, .modal p { overflow-wrap: anywhere; }
 .personal-bar > span { min-width: 0; overflow-wrap: anywhere; }
 .garment-grid { scroll-padding-block: 12px; }
 .toast { overflow-wrap: anywhere; pointer-events: none; }
@@ -323,10 +332,12 @@ body:has(dialog[open], .editor-backdrop) .mobile-nav { visibility: hidden; point
 .top-picks-availability { color: var(--muted); margin-bottom: 18px; line-height: 1.55; }
 
 .showcase-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 18px; }
+main:has(.top-picks-page) .page-heading h1 em { white-space: nowrap; }
 .showcase-controls .top-picks-seasons { width: min(100%, 430px); margin: 0; }
 .showcase-browse { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--green); }
 .outfit-card.featured-outfit { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); background: #f4f6ee; }
-.featured-outfit .outfit-image { height: clamp(360px, 47vw, 510px); }
+.featured-outfit .outfit-image { height: auto; min-height: clamp(360px, 47vw, 510px); }
+.featured-outfit .outfit-image > :is(.outfit-photograph, .outfit-photo-fallback) { position: absolute; inset: 0; }
 .featured-outfit .outfit-content { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: clamp(22px, 4vw, 54px); }
 .featured-outfit .outfit-content h3 { font-size: clamp(26px, 3.4vw, 45px); letter-spacing: -.04em; line-height: 1.1; }
 .featured-outfit .outfit-content > p { font-size: 16px; }
@@ -346,7 +357,19 @@ body:has(dialog[open], .editor-backdrop) .mobile-nav { visibility: hidden; point
 
 @media (max-width: 700px) {
   .outfit-card.featured-outfit { grid-template-columns: minmax(0, 1fr); }
-  .featured-outfit .outfit-image { height: clamp(280px, 85vw, 460px); }
+  .featured-outfit .outfit-image { height: clamp(280px, 85vw, 460px); min-height: 0; }
   .featured-outfit .outfit-content { padding: 20px 16px; }
   .showcase-controls { gap: 2px; }
 }
+
+.active-outfit-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 10px 0;
+  color: var(--muted);
+}
+.active-outfit-filters p { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.active-outfit-filters button { min-height: 44px; padding-inline: 0; margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+.rotation-tabs { max-width: 420px; margin-bottom: 22px; }
